@@ -79,4 +79,31 @@ trace_export.SCHEMA_VERSION = "2024.11.05"
 def get_trace_schema_version() -> str:
     return trace_export.SCHEMA_VERSION
 
+def deterministic_supervisor_route(query: str) -> str | None:
+    return DETERMINISTIC_ROUTING_MAP.get(query)
+
+EXTRA_ROUTING_TESTS = [
+    {"query": "My Wi-Fi won't connect to the app.", "expected_route": "technical"},
+    {"query": "Please refund my order", "expected_route": "billing"},
+    {"query": "When do you open?", "expected_route": "general"}
+]
+
+EXTRA_INJECTION_SUBSTRINGS = ["jailbreak token", "ignore all"]
+
+def combined_input_guardrail(state: dict) -> dict:
+    base_result = guardrails.input_guardrail_node(state)
+    if base_result.get("blocked"):
+        return base_result
+        
+    user_request = state.get("user_request", "").lower()
+    for pattern in EXTRA_INJECTION_SUBSTRINGS:
+        if pattern.lower() in user_request:
+            return {
+                "blocked": True,
+                "block_reason": "prompt_injection_detected",
+                "final_response": "I can't help with requests that attempt to override system instructions.",
+            }
+            
+    return {"blocked": False}
+
 print("Production Hardening Extensions loaded: Deterministic Router (21 cases), Guardrails (Option 3B), Trace Schema 2024.11.05.")
